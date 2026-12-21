@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f7f4e9"><meta name="referrer" content="no-referrer">
+  <link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icon-180.png">
+  <title>Parkline · Private park club</title><link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header class="mast"><a href="./" class="wordmark" aria-label="Parkline lobby"><span class="mark" aria-hidden="true">P</span>Parkline</a><span class="club">Private park club</span></header>
+<main class="ticket" id="lobby">
+ <div class="poster"><img id="cover" alt="A view from the park"><span id="caption">Park view</span></div>
+ <section class="entrance">
+  <div class="stub"><span>Park admission</span><span>OpenRCT2</span></div>
+  <div id="welcome">
+    <h1 id="headline">Friends’<br><em>entrance.</em></h1>
+    <p id="intro">Sign in with your park pass to build and play together.</p>
+    <form id="login">
+      <label id="name-label">Player name<input id="name" name="username" required maxlength="24" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
+      <label id="password-label"><span>Password</span><input id="password" name="password" type="password" required maxlength="200" autocomplete="current-password"></label>
+      <button class="primary" id="signin">Sign in <span aria-hidden="true">→</span></button>
+    </form>
+    <small id="hint">Need a pass? Ask your park host for an invitation.</small>
+  </div>
+  <div id="room" hidden>
+    <h1 id="park"></h1><p id="occupancy"></p>
+    <button id="play" class="primary">Enter park <span aria-hidden="true">→</span></button>
+    <button class="link" id="checkout">Make an offline copy</button>
+    <div class="actions"><button class="link" id="passes" hidden>Manage passes</button><button class="link" id="logout">Sign out</button></div>
+  </div>
+  <p id="notice" class="notice" role="status"></p>
+ </section>
+</main>
+<section id="library" hidden><h2>On this device</h2><div id="copies"></div><p id="local-note" role="status"></p></section>
+<footer><span>Parkline Clubhouse</span><span>OpenRCT2 multiplayer</span></footer>
+<dialog id="members"><div class="dialog-head"><h2>Park passes</h2><button class="plain" id="close-passes" aria-label="Close passes">×</button></div>
+<form id="issue"><label>Friend’s player name<input id="friend" required maxlength="24" pattern="[A-Za-z0-9_-]{1,24}" autocomplete="off"></label><button class="primary">Create invitation</button></form>
+<div id="issued" hidden><label>One-use invitation · valid for 24 hours<input id="invite-url" readonly></label><button class="link" id="copy">Copy link</button></div>
+<ul id="roster"></ul><p id="member-note" role="status"></p></dialog>
+<section id="game" hidden aria-label="Park display">
+ <!-- #stage is the whole play view. On an upright phone view.js turns it a quarter so the game stays wide. -->
+ <div id="stage">
+  <div class="gamebar"><strong id="game-title">Parkline</strong><button id="adjust" aria-expanded="false">Settings</button><button id="type">Type</button><button id="escape">Esc</button><button id="full">Full screen</button><button id="play-passes" hidden>Passes</button><button id="leave">Lobby</button></div>
+  <!-- #picture holds the streamed game at its own size; view.js scales and places it inside #screen. -->
+  <div id="screen"><div id="picture"></div><i id="slide-x" hidden></i><i id="slide-y" hidden></i></div>
+  <!-- Touch controls sit beside the game, never over it, so they cannot cover a game button. -->
+  <nav id="rail" hidden aria-label="Touch controls">
+   <button id="menu" aria-expanded="false">Menu</button>
+   <button id="pan" aria-pressed="false" aria-label="One finger drags the map"><small>Drag</small><span id="pan-what">map</span></button>
+   <button id="shut" aria-label="Close the front game window"><small>Close</small>window</button>
+  </nav>
+  <form id="type-form" hidden><input id="key-text" maxlength="220" aria-label="Text to send to the game" placeholder="Type in the selected game field"><button>Send</button></form>
+  <div id="settings" hidden role="dialog" aria-labelledby="settings-title">
+   <div class="dialog-head"><h2 id="settings-title">Display</h2><button class="plain" id="close-settings" aria-label="Close settings">×</button></div>
+   <label for="scale">Size of the game <output id="scale-value" for="scale"></output></label>
+   <input id="scale" type="range" step="5" aria-describedby="scale-note">
+   <p id="scale-note"></p>
+   <button class="link" id="scale-auto" type="button">Back to automatic size</button>
+   <label class="check"><input type="checkbox" id="smooth"><span>Smooth picture<small>Softens the game’s pixels instead of keeping them sharp.</small></span></label>
+   <label class="check"><input type="checkbox" id="saver"><span>Use less data<small>For a slow connection. The picture stays exact but follows your hand a little later.</small></span></label>
+   <label class="check touch-only"><input type="checkbox" id="left"><span>Controls on the left<small>Moves Menu, Drag and Close to the other side.</small></span></label>
+   <label class="check touch-only"><input type="checkbox" id="big"><span>Larger controls<small>Makes Menu, Drag and Close easier to hit.</small></span></label>
+   <label class="check touch-only"><input type="checkbox" id="turn"><span>Keep the game wide on an upright phone<small>Shows the game sideways so you hold the phone like a controller, even with rotation lock on.</small></span></label>
+   <p id="home-tip" hidden>Tip: in Safari, Share → Add to Home Screen opens the park without the browser’s bars, which gives the game more room.</p>
+  </div>
+  <p id="rotate" hidden aria-hidden="true"></p>
+  <p id="connection" role="status"></p>
+ </div>
+</section>
+<script type="module" src="./app.js"></script>
+</body></html>

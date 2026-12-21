@@ -1,0 +1,62 @@
+name: Publish the lobby
+
+# Builds web/ and serves it from GitHub Pages. To point it at your own park server, add a repository
+# variable named PARKLINE_CONFIG holding the contents of parkline.json (see the README), then run this again.
+on:
+  push:
+    branches: [main]
+    paths: [web/**, deploy/engine.py, .github/workflows/pages.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      # The browser engine comes from another site. Keeping a copy means that site being down does not stop a publish.
+      - uses: actions/cache@v6
+        id: engine
+        with:
+          path: web/public/engine
+          key: engine-${{ hashFiles('deploy/engine.py') }}
+      - if: steps.engine.outputs.cache-hit != 'true'
+        run: python3 deploy/engine.py web/public/engine
+      - name: Point the lobby at the park server
+        env:
+          PARKLINE_CONFIG: ${{ vars.PARKLINE_CONFIG }}
+        run: |
+          if [ -n "$PARKLINE_CONFIG" ]; then
+            printf '%s' "$PARKLINE_CONFIG" | node -e 'JSON.parse(require("fs").readFileSync(0, "utf8"))'
+            printf '%s' "$PARKLINE_CONFIG" > web/public/parkline.json
+          fi
+      - run: npm ci
+        working-directory: web
+      - run: npm run build
+        working-directory: web
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: web/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

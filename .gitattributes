@@ -1,0 +1,4 @@
+# These files are copied into Linux containers, so keep Unix line endings on every machine.
+* text=auto eol=lf
+*.png binary
+*.webp binary

@@ -1,0 +1,12 @@
+# Written for one machine by deploy/configure.py: it holds that machine's paths and addresses.
+compose.json
+
+# Game graphics packed by deploy/offline_pack.py. These are the game's own files and must never be published.
+private/
+
+# Downloaded by deploy/engine.py.
+web/public/engine/
+
+web/node_modules/
+web/dist/
+__pycache__/

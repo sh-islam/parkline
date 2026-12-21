@@ -1,0 +1,17 @@
+{
+  "name": "parkline-lobby",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build && node build-worker.mjs",
+    "dev": "vite --port 4173 --strictPort"
+  },
+  "dependencies": {
+    "@novnc/novnc": "1.7.0",
+    "fflate": "^0.8.2"
+  },
+  "devDependencies": {
+    "vite": "8.4.4"
+  }
+}
