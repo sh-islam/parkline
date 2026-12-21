@@ -16,6 +16,8 @@ let limits = {smallest: [720, 480], largest: [2560, 1440]};  // replaced by the 
 let rfb = null, request = null, own = false;                 // the open display, how to ask for a size, whether touch is ours
 let wanted = null, asked = null, settling = 0, watcher = null;
 let offset = [0, 0], zoom = 1, wasOver = false, sharp = true, fading = 0;
+let inset = [0, 0, 0, 0], split = false;                      // the screen's unsafe margins: left, top, right, bottom
+let fitted = false, kept = null;                             // zoomed out to see the whole game; where the view was before
 
 // ---- Settings, kept on this device ---------------------------------------------------------------------
 // scale: screen points per game pixel, or null to choose automatically. smooth: null follows the screen.
@@ -35,15 +37,19 @@ export function allow(display) {
 // ---- Choosing a size -----------------------------------------------------------------------------------
 // For a room of width x height screen points, decide how large to draw the game.
 // scale is how many screen points one game pixel covers; width and height are the game's size in its own pixels.
+const FINGER = 1.4;   // at this scale the game's 28-pixel buttons are about 40 points, the size phones give their own
 export function plan(width, height) {
   const [minW, minH] = limits.smallest, [maxW, maxH] = limits.largest;
   const whole = Math.min(width / minW, height / minH);   // the largest scale that still shows the whole game
   const least = Math.max(width / maxW, height / maxH);   // any smaller and the server would have to draw more than it will
-  // A mouse is precise: one game pixel per screen point. Fingers get the game as large as it goes while it all fits.
-  const usual = coarse ? 1.5 : width > maxW || height > maxH ? 2 : 1;
-  const auto = Math.max(least, Math.min(whole, usual));
+  // A mouse is precise: one game pixel per screen point, and the whole game in view.
+  // Fingers need the game's buttons large enough to hit. Where the whole game cannot be shown that large (a phone),
+  // it is drawn larger than the screen and the player drags the view around it.
+  const usual = !coarse ? Math.min(whole, width > maxW || height > maxH ? 2 : 1)
+    : whole >= FINGER * .85 ? Math.min(whole, 1.5) : FINGER;
+  const auto = Math.max(least, usual);
   // Only touch can slide a picture that is larger than the screen, so only touch may go past "whole".
-  const most = Math.max(least, coarse ? Math.max(whole, 2) : whole);
+  const most = Math.max(least, coarse ? Math.max(whole, 2.5) : whole);
   const scale = clamp(prefs.scale ?? auto, least, most);
   const size = [clamp(Math.round(width / scale), minW, maxW), clamp(Math.round(height / scale), minH, maxH)];
   return {scale, auto, least, most, whole, width: size[0], height: size[1],
@@ -65,16 +71,44 @@ function dress() {
   stage.style.width = turned ? game.clientHeight + 'px' : '';
   stage.style.height = turned ? game.clientWidth + 'px' : '';
   stage.style.transform = turned ? `translateX(${game.clientWidth}px) rotate(90deg)` : '';
-  const say = turned ? 'Hold your phone sideways.' : phoneUpright() ? 'Turn your phone sideways for a bigger park.' : '';
-  if ($('rotate').textContent !== say) { $('rotate').textContent = say; $('rotate').hidden = !say; }
+  // #insets is padded by the stylesheet with the screen's unsafe margins as the stage sees them.
+  const pad = getComputedStyle($('insets'));
+  inset = ['Left', 'Top', 'Right', 'Bottom'].map(side => parseFloat(pad['padding' + side]) || 0);
+  // A margin wide enough for a notch at the far end is room for a second strip of controls. With one at each
+  // end the game between them is clear of both margins.
+  const both = coarse && inset[prefs.left ? 2 : 0] >= 40;
+  if (both !== split) {
+    split = both;
+    $('more').append(...(split ? ['menu', 'fit'] : []).map($));
+    $('rail').append(...(split ? ['shut', 'pan'] : ['menu', 'pan', 'fit', 'shut']).map($));
+  }
+  $('more').hidden = !split;
+  game.classList.toggle('split', split);
+}
+
+// How far in from each edge of the game's room the screen is unsafe to draw under (left, top, right, bottom).
+// A strip of controls already fills the margin at its end; without touch the stage is padded clear of them all.
+function margins() {
+  if (!coarse) return [0, 0, 0, 0];
+  const railLeft = prefs.left || split, railRight = !prefs.left || split;
+  return [railLeft ? 0 : inset[0], inset[1], railRight ? 0 : inset[2], inset[3]];
 }
 
 // Work out the layout again. Returns the plan, or null while the play view has no room yet.
 function refresh() {
   dress();
-  const width = frame.clientWidth, height = frame.clientHeight;
-  if (!width || !height) return null;
+  const edge = margins(), width = frame.clientWidth - edge[0] - edge[2], height = frame.clientHeight - edge[1] - edge[3];
+  if (width <= 0 || height <= 0) return null;
   wanted = plan(width, height);
+  if (!wanted.over) fitted = false;
+  $('fit').hidden = !wanted.over;
+  $('fit').setAttribute('aria-pressed', fitted);
+  $('fit').setAttribute('aria-label', fitted ? 'Back to the larger game' : 'Show the whole game');
+  $('fit-what').textContent = fitted ? 'in' : 'out';
+  const turned = game.classList.contains('turned');
+  const say = [turned ? 'Hold your phone sideways.' : phoneUpright() ? 'Turn your phone sideways for a bigger park.' : '',
+               coarse && wanted.over ? 'Drag to look around.' : ''].filter(Boolean).join(' ');
+  if ($('rotate').textContent !== say) { $('rotate').textContent = say; $('rotate').hidden = !say; }
   place();
   describe();
   return wanted;
@@ -91,18 +125,23 @@ function settle() {
 }
 
 // Lay the picture over its room: fitted and centred, or at the chosen scale when that is larger than the room.
+// The room runs to the screen's edges. A fitted picture stays inside the safe part of it; a larger one covers
+// all of it, and can be dragged until any of its edges is clear of a notch or the home bar.
 function place() {
   const drawn = canvas(), room = [frame.clientWidth, frame.clientHeight];
   if (!drawn?.width || !room[0] || !room[1]) return;
-  const size = [drawn.width, drawn.height];
+  const size = [drawn.width, drawn.height], edge = margins();
+  const safe = [room[0] - edge[0] - edge[2], room[1] - edge[1] - edge[3]];
   // Larger than the room only once the server has drawn the size planned for it; until then, show all of it.
-  const over = !!wanted?.over && size[0] === wanted.width && size[1] === wanted.height;
-  zoom = over ? wanted.scale : Math.min(room[0] / size[0], room[1] / size[1]);
+  const over = !fitted && !!wanted?.over && size[0] === wanted.width && size[1] === wanted.height;
+  zoom = over ? wanted.scale : Math.min(safe[0] / size[0], safe[1] / size[1]);
   const shown = [size[0] * zoom, size[1] * zoom];
-  if (over && !wasOver) offset = [(shown[0] - room[0]) / 2, 0];      // start at the game's toolbar
+  if (over && !wasOver) offset = kept || [-edge[0], -edge[1]];      // start at the game's top left, where it opens its windows
   wasOver = over;
-  // offset is how much of the picture is hidden off the left and top; negative centres a picture with room to spare
-  offset = offset.map((hidden, i) => shown[i] <= room[i] ? (shown[i] - room[i]) / 2 : clamp(hidden, 0, shown[i] - room[i]));
+  // offset is how much of the picture is hidden off the left and top; negative leaves a gap there
+  offset = offset.map((hidden, i) => shown[i] <= safe[i] + .5 ? (shown[i] - safe[i]) / 2 - edge[i]
+    : clamp(hidden, -edge[i], shown[i] - room[i] + edge[i + 2]));
+  if (over) kept = offset;
   const dots = devicePixelRatio || 1, snap = value => Math.round(value * dots) / dots;
   picture.style.width = size[0] + 'px';
   picture.style.height = size[1] + 'px';
@@ -133,7 +172,8 @@ function slide(to) {
 // Call with the play view on screen and before connecting. Returns the size to ask the server for.
 export function open() {
   offset = [0, 0];
-  wasOver = false;
+  wasOver = fitted = false;
+  kept = null;
   $('full').hidden = !(document.fullscreenEnabled || document.webkitFullscreenEnabled);
   $('home-tip').hidden = navigator.standalone !== false;   // only Safari on iOS has this; false means "in the browser"
   const size = refresh() || {width: limits.smallest[0], height: limits.smallest[1]};
@@ -184,7 +224,7 @@ function describe() {
   $('scale-value').textContent = (prefs.scale === null ? 'Automatic · ' : '') + percent(wanted.scale) + '%';
   $('scale-auto').hidden = prefs.scale === null;
   $('scale-note').textContent = wanted.over
-    ? 'The game is now larger than this screen. Slide with two fingers to bring the rest into view.'
+    ? 'The game is larger than this screen. Drag to look around it; Zoom out shows all of it.'
     : `Everything fits: the game is drawn at ${wanted.width} × ${wanted.height}`
       + (wanted.most > wanted.whole + .01 ? `. Past ${percent(wanted.whole)}% it becomes larger than this screen.` : '.');
   $('smooth').checked = !sharp;
@@ -206,9 +246,11 @@ $('smooth').onchange = () => { prefs.smooth = $('smooth').checked; changed(); };
 for (const name of ['saver', 'left', 'big', 'turn']) $(name).onchange = () => { prefs[name] = $(name).checked; changed(); };
 
 // ---- Touch ---------------------------------------------------------------------------------------------
-// One finger: a tap clicks, a held finger right-clicks, a drag moves the map (or works the game's tool, see #pan).
-// Two fingers: a drag moves the map, a pinch zooms. The game pans its map on a right-button drag and zooms on
-// the wheel, so that is what is sent.
+// One finger: a tap clicks, a held finger right-clicks, a drag moves what is on screen (or works the game's
+// tool, see #pan). Two fingers: a drag does the same, a pinch zooms the map.
+// A drag first slides the view over a picture that is larger than the screen; once the view is at the picture's
+// edge, or when the picture fits, it moves the game's map. The game pans its map on a right-button drag and
+// zooms on the wheel, so that is what is sent.
 const LEFT = 1, RIGHT = 4, WHEEL_IN = 8, WHEEL_OUT = 16;   // mouse buttons as the display protocol numbers them
 const SLOP = 8;      // screen points a finger may wander and still be a tap
 const HOLD = 650;    // ms before a still finger becomes a right-click
@@ -279,7 +321,7 @@ function begin() {
   } else if (fingers.size === 2 && mode !== 'two' && mode !== 'spent') {
     letGo();
     const [a, b] = [...fingers.values()];
-    two = {mid: middle(a, b), spread: Math.max(reach(a, b), 24), view: [...offset], pan: null};
+    two = {mid: middle(a, b), spread: Math.max(reach(a, b), 24), view: [...offset], map: null};
     mode = 'two';
   } else {
     letGo();
@@ -293,33 +335,38 @@ function travel() {
     if (Math.hypot(x - start.x, y - start.y) < SLOP) return;
     clearTimeout(hold);
     mode = panning ? 'pan' : 'tool';
-    point(...start.at, panning ? RIGHT : LEFT, TICK);
+    if (panning) Object.assign(start, {view: [...offset], map: null});
+    else point(...start.at, LEFT, TICK);
   }
   if (mode === 'tool') follow(...spot(...first()));
-  else if (mode === 'pan') {
-    // Send the pointer half as far as the finger went, so the map stays under the finger.
-    const now = spot(...first());
-    follow(...now.map((value, i) => Math.round(start.at[i] + (value - start.at[i]) / PAN)));
-  } else if (mode === 'two' && fingers.size === 2) pair();
+  else if (mode === 'pan') carry(start, [start.x, start.y], first());
+  else if (mode === 'two' && fingers.size === 2) pair();
+}
+
+// Move what is on screen by as far as a drag has gone, from where it began to where it is now.
+// grip remembers where the view was when the drag began (view) and where on the game the map was taken hold of (map).
+function carry(grip, from, to) {
+  const drawn = canvas();
+  let moved = [to[0] - from[0], to[1] - from[1]];
+  if (game.classList.contains('turned')) moved = [moved[1], -moved[0]];    // in the stage's own directions
+  // A picture larger than the screen slides first. Travel it cannot take (it reached an edge, or it fits) moves the map.
+  const hoped = [grip.view[0] - moved[0], grip.view[1] - moved[1]];
+  slide(hoped);
+  const rest = [offset[0] - hoped[0], offset[1] - hoped[1]];
+  if (!grip.map && Math.hypot(...rest) > SLOP) {
+    grip.map = spot(...to);
+    point(...grip.map, RIGHT, TICK);
+  }
+  if (grip.map) {
+    // Half as far as the drag went, so the map stays under the finger (see PAN).
+    follow(clamp(Math.round(grip.map[0] + rest[0] / zoom / PAN), 0, drawn.width - 1),
+           clamp(Math.round(grip.map[1] + rest[1] / zoom / PAN), 0, drawn.height - 1));
+  }
 }
 
 function pair() {
-  const [a, b] = [...fingers.values()], mid = middle(a, b), spread = reach(a, b), drawn = canvas();
-  let moved = [mid[0] - two.mid[0], mid[1] - two.mid[1]];
-  if (game.classList.contains('turned')) moved = [moved[1], -moved[0]];    // in the stage's own directions
-  // A picture larger than the screen slides first. Travel it cannot take (it reached an edge, or it fits) moves the map.
-  const hoped = [two.view[0] - moved[0], two.view[1] - moved[1]];
-  slide(hoped);
-  const rest = [offset[0] - hoped[0], offset[1] - hoped[1]];
-  if (!two.pan && Math.hypot(...rest) > SLOP) {
-    two.pan = spot(...mid);
-    point(...two.pan, RIGHT, TICK);
-  }
-  if (two.pan) {
-    // Half as far as the fingers went, so the map stays under them (see PAN).
-    follow(clamp(Math.round(two.pan[0] + rest[0] / zoom / PAN), 0, drawn.width - 1),
-           clamp(Math.round(two.pan[1] + rest[1] / zoom / PAN), 0, drawn.height - 1));
-  }
+  const [a, b] = [...fingers.values()], mid = middle(a, b), spread = reach(a, b);
+  carry(two, two.mid, mid);
   while (spread > two.spread * PINCH) { wheel(WHEEL_IN, mid); two.spread *= PINCH; }
   while (spread < two.spread / PINCH) { wheel(WHEEL_OUT, mid); two.spread /= PINCH; }
 }
@@ -344,6 +391,15 @@ for (const [type, handle] of [['touchstart', begin], ['touchmove', travel], ['to
     handle(event);
   }, {capture: true, passive: false});
 }
+
+// Zoom out shows the whole game for a moment, to find a window or a toolbar; Zoom in goes back to the size
+// chosen in settings and to where the view was. The game itself is not redrawn, so nothing in it moves.
+$('fit').onclick = () => {
+  fitted = !fitted;
+  picture.classList.add('gliding');
+  setTimeout(() => picture.classList.remove('gliding'), 250);
+  refresh();
+};
 
 $('pan').onclick = () => {
   panning = !panning;

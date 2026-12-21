@@ -30,9 +30,14 @@ export async function api(path, data, options = {}) {
   const response = await fetch(new URL('api/' + path, server), {
     method: data === undefined ? 'GET' : 'POST', body: data === undefined ? undefined : JSON.stringify(data),
     ...options, headers:{...headers,...(data === undefined ? {} : {'Content-Type':'application/json'}),...options.headers}, cache:'no-store'
-  }).catch(() => {
-    // fetch only rejects when the server cannot be reached at all; its own message is not meant for players
-    throw new Error('Can’t reach the park server. Copies saved on this device still work offline.');
+  }).catch(async () => {
+    // fetch only rejects when the server cannot be reached at all; its own message is not meant for players.
+    // Chrome and Edge ask before a public site may reach a server on a private network (a VPN address, say),
+    // and a player who said no gets the same failure.
+    const refused = await navigator.permissions?.query({name: 'local-network-access'}).then(p => p.state === 'denied', () => false);
+    throw new Error(refused
+      ? 'Your browser is stopping this site from reaching the park server on your private network. Allow “local network access” for this site from the address bar, then reload.'
+      : 'Can’t reach the park server. Copies saved on this device still work offline.');
   });
   if (!response.ok) {
     const detail = await response.json().catch(() => ({}));
@@ -52,6 +57,7 @@ function showRoom(info) {
   $('game-title').textContent = info.park;
   $('passes').hidden = info.role !== 'host';
   $('play-passes').hidden = info.role !== 'host';
+  $('install').hidden = navigator.standalone !== false;   // only Safari on iOS has this; false means "in the browser, with its bars"
   renderCopies().catch(error=>notify(error.message));
 }
 $('login').onsubmit = async event => {
@@ -125,12 +131,18 @@ function shut(...ids) {      // close the panels that sit over the game
   $('menu').setAttribute('aria-expanded', 'false');
   $('adjust').setAttribute('aria-expanded', !$('settings').hidden);
 }
+// The browser colours its own bars, and a phone its status bar, to match: dark around the game, paper around the lobby.
+const tint = document.querySelector('meta[name=theme-color]'), paper = tint.content;
+function playing(yes) {
+  document.documentElement.classList.toggle('playing', yes);
+  tint.content = yes ? '#10201b' : paper;
+}
 function closeDisplay(message) {
   display = null;
   view.detach();
   shut('type-form', 'settings');
   $('game').hidden = true;
-  document.documentElement.classList.remove('playing');
+  playing(false);
   if (outdated) return location.reload();
   notify(message);
   api('me').then(showRoom).catch(() => {});
@@ -144,7 +156,7 @@ $('play').onclick = async () => {
     const address = new URL('api/display', server);
     address.protocol = address.protocol === 'https:' ? 'wss:' : 'ws:';
     $('game').hidden = false;
-    document.documentElement.classList.add('playing');
+    playing(true);
     address.search = new URLSearchParams(view.open());   // the size this screen wants the game drawn at
     $('connection').textContent = 'Connecting to your park view…';
     const rfb = new RFB($('picture'), address.href, {wsProtocols:['binary','pass.'+ticket]});

@@ -28,6 +28,7 @@
     <button id="play" class="primary">Enter park <span aria-hidden="true">→</span></button>
     <button class="link" id="checkout">Make an offline copy</button>
     <div class="actions"><button class="link" id="passes" hidden>Manage passes</button><button class="link" id="logout">Sign out</button></div>
+    <small id="install" hidden>For a full-screen park on iPhone: tap Share, then Add to Home Screen, and open Parkline from there.</small>
   </div>
   <p id="notice" class="notice" role="status"></p>
  </section>
@@ -44,12 +45,16 @@
   <div class="gamebar"><strong id="game-title">Parkline</strong><button id="adjust" aria-expanded="false">Settings</button><button id="type">Type</button><button id="escape">Esc</button><button id="full">Full screen</button><button id="play-passes" hidden>Passes</button><button id="leave">Lobby</button></div>
   <!-- #picture holds the streamed game at its own size; view.js scales and places it inside #screen. -->
   <div id="screen"><div id="picture"></div><i id="slide-x" hidden></i><i id="slide-y" hidden></i></div>
-  <!-- Touch controls sit beside the game, never over it, so they cannot cover a game button. -->
+  <!-- Touch controls sit beside the game, never over it, so they cannot cover a game button.
+       On a phone with a notch view.js moves two of them into #more, a second strip at the other end. -->
   <nav id="rail" hidden aria-label="Touch controls">
    <button id="menu" aria-expanded="false">Menu</button>
    <button id="pan" aria-pressed="false" aria-label="One finger drags the map"><small>Drag</small><span id="pan-what">map</span></button>
-   <button id="shut" aria-label="Close the front game window"><small>Close</small>window</button>
+   <button id="fit" hidden aria-pressed="false" aria-label="Show the whole game"><small>Zoom</small><span id="fit-what">out</span></button>
+   <button id="shut" aria-label="Close the front game window">Close<small>window</small></button>
   </nav>
+  <nav id="more" hidden aria-label="More touch controls"></nav>
+  <i id="insets" aria-hidden="true"></i>
   <form id="type-form" hidden><input id="key-text" maxlength="220" aria-label="Text to send to the game" placeholder="Type in the selected game field"><button>Send</button></form>
   <div id="settings" hidden role="dialog" aria-labelledby="settings-title">
    <div class="dialog-head"><h2 id="settings-title">Display</h2><button class="plain" id="close-settings" aria-label="Close settings">×</button></div>
@@ -59,8 +64,8 @@
    <button class="link" id="scale-auto" type="button">Back to automatic size</button>
    <label class="check"><input type="checkbox" id="smooth"><span>Smooth picture<small>Softens the game’s pixels instead of keeping them sharp.</small></span></label>
    <label class="check"><input type="checkbox" id="saver"><span>Use less data<small>For a slow connection. The picture stays exact but follows your hand a little later.</small></span></label>
-   <label class="check touch-only"><input type="checkbox" id="left"><span>Controls on the left<small>Moves Menu, Drag and Close to the other side.</small></span></label>
-   <label class="check touch-only"><input type="checkbox" id="big"><span>Larger controls<small>Makes Menu, Drag and Close easier to hit.</small></span></label>
+   <label class="check touch-only"><input type="checkbox" id="left"><span>Controls on the left<small>Swaps the buttons beside the game to the other side.</small></span></label>
+   <label class="check touch-only"><input type="checkbox" id="big"><span>Larger controls<small>Makes the buttons beside the game easier to hit.</small></span></label>
    <label class="check touch-only"><input type="checkbox" id="turn"><span>Keep the game wide on an upright phone<small>Shows the game sideways so you hold the phone like a controller, even with rotation lock on.</small></span></label>
    <p id="home-tip" hidden>Tip: in Safari, Share → Add to Home Screen opens the park without the browser’s bars, which gives the game more room.</p>
   </div>

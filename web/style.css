@@ -88,20 +88,32 @@ padding:var(--top) var(--right) var(--bottom) var(--left)}
 #rotate{align-self:end;justify-self:center;margin:0 0 9%;padding:8px 14px;border-radius:4px;background:#19332ae6;color:#fff;font-size:13px;white-space:nowrap;pointer-events:none;animation:hint 7s forwards}
 @keyframes hint{0%,80%{opacity:1}100%{opacity:0}}
 
-/* Touch: controls live in a strip beside the game, inside the notch margin where there is one. */
-#game.touch #stage{grid-template:"screen rail" minmax(0,1fr)/minmax(0,1fr) auto;padding-right:0}
-#game.touch.left #stage{grid-template:"rail screen" minmax(0,1fr)/auto minmax(0,1fr);padding-right:var(--right);padding-left:0}
-#rail{grid-area:rail;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:6px 3px;min-width:max(54px,var(--right))}
-#game.left #rail{min-width:max(54px,var(--left))}
-#rail button{display:flex;flex-direction:column;align-items:center;justify-content:center;width:48px;min-height:48px;padding:2px;border:1px solid #678773;border-radius:10px;background:#19332a;color:#fff;font-size:13px;font-weight:650;line-height:1.15}
-#rail small{margin:0;font-size:10px;font-weight:400;line-height:1.1;color:#c9d6cd}
-#rail button[aria-pressed=true],#rail button[aria-expanded=true]{background:var(--rust);border-color:#d98a6f}
-#game.big #rail{min-width:max(70px,var(--right))}
-#game.big.left #rail{min-width:max(70px,var(--left))}
-#game.big #rail button{width:62px;min-height:62px;font-size:15px}
-#game.big #rail small{font-size:12px}
-#game.touch .gamebar{display:none;grid-area:screen;z-index:6;align-self:start;justify-self:end;flex-flow:column nowrap;align-items:stretch;gap:6px;margin:8px;padding:10px;max-height:calc(100% - 16px);overflow:auto;border:1px solid #678773;border-radius:8px;box-shadow:0 8px 30px #0008;touch-action:pan-x pan-y}
-#game.touch.left .gamebar{justify-self:start}
+/* Touch: the game runs to the screen's edges and its controls sit in a strip at one end, inside the notch margin
+   where there is one. A phone with a margin at both ends gets a strip in each (.split, see view.js).
+   #insets carries the margins to view.js, which keeps every part of the game reachable clear of them. */
+#insets{position:absolute;visibility:hidden;pointer-events:none;padding:var(--top) var(--right) var(--bottom) var(--left)}
+#game.touch #stage{--strip:54px;grid-template:"more screen rail" minmax(0,1fr)/auto minmax(0,1fr) auto;padding:0}
+#game.touch.big #stage{--strip:70px}
+#game.touch.left #stage{grid-template:"rail screen more" minmax(0,1fr)/auto minmax(0,1fr) auto}
+#rail,#more{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:calc(6px + var(--top)) 3px calc(6px + var(--bottom))}
+#rail{grid-area:rail;min-width:max(var(--strip),var(--right))}
+#more{grid-area:more;min-width:max(var(--strip),var(--left))}
+#game.left #rail{min-width:max(var(--strip),var(--left))}
+#game.left #more{min-width:max(var(--strip),var(--right))}
+/* Two strips hold one button at each end: clear of a notch half way along, and of the screen's round corners. */
+#game.split :is(#rail,#more){justify-content:space-between;padding-block:calc(24px + var(--top)) calc(24px + var(--bottom))}
+:is(#rail,#more) button{display:flex;flex-direction:column;align-items:center;justify-content:center;width:48px;min-height:48px;padding:2px;border:1px solid #678773;border-radius:10px;background:#19332a;color:#fff;font-size:13px;font-weight:650;line-height:1.15}
+:is(#rail,#more) small{margin:0;font-size:10px;font-weight:400;line-height:1.1;color:#c9d6cd}
+:is(#rail,#more) button:is([aria-pressed=true],[aria-expanded=true]){background:var(--rust);border-color:#d98a6f}
+#game.big :is(#rail,#more) button{width:62px;min-height:62px;font-size:15px}
+#game.big :is(#rail,#more) small{font-size:12px}
+#game.touch #slide-x{bottom:calc(2px + var(--bottom))}
+#game.touch #type-form{margin-top:calc(8px + var(--top))}
+#game.touch #settings{max-height:calc(100% - 16px - var(--top) - var(--bottom))}
+#picture.gliding{transition:transform .2s ease-out}
+#game.touch .gamebar{display:none;grid-area:screen;z-index:6;align-self:start;justify-self:end;flex-flow:column nowrap;align-items:stretch;gap:6px;margin:calc(8px + var(--top)) 8px calc(8px + var(--bottom));padding:10px;max-height:calc(100% - 16px - var(--top) - var(--bottom));overflow:auto;border:1px solid #678773;border-radius:8px;box-shadow:0 8px 30px #0008;touch-action:pan-x pan-y}
+/* The menu opens at the end its button is on. */
+#game.touch:is(.left,.split):not(.left.split) .gamebar{justify-self:start}
 #game.touch.menu-open .gamebar{display:flex}
 #game.touch .gamebar strong{margin:0 0 2px;font-size:16px}
 #game.touch .gamebar button{min-height:44px;min-width:160px;padding-inline:14px;font-size:15px;text-align:left}
@@ -120,4 +132,4 @@ padding:var(--top) var(--right) var(--bottom) var(--left)}
 .check input{flex:none;width:22px;height:22px;min-height:0;margin:1px 0 0;padding:0;accent-color:var(--ink)}
 .check small{margin:2px 0 0;font-weight:400}
 #game:not(.touch) .touch-only{display:none}
-@media(prefers-reduced-motion:reduce){#rotate{animation-timing-function:step-end}#slide-x,#slide-y{transition:none}}
+@media(prefers-reduced-motion:reduce){#rotate{animation-timing-function:step-end}#slide-x,#slide-y,#picture.gliding{transition:none}}
